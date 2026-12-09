@@ -1,0 +1,69 @@
+name: Bouwen en publiceren
+
+# - Elke push / pull request: bouwen en testen.
+# - Een tag "v1.2.3" pushen: installer + update maken en als GitHub Release publiceren.
+#   Alle collega's krijgen die versie dan automatisch bij de volgende start.
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  VELOPACK_VERSION: 1.2.161
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Testen
+        run: dotnet test tests/Tijdsregistratie.Core.Tests -c Release
+
+      - name: Versie bepalen
+        id: version
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart('v') }
+          else { $v = "0.0.0-ci.${{ github.run_number }}" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Publiceren (self-contained, win-x64)
+        run: >
+          dotnet publish src/Tijdsregistratie.App/Tijdsregistratie.App.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:Version=${{ steps.version.outputs.version }}
+          -p:UpdateRepoUrl=${{ github.server_url }}/${{ github.repository }}
+          -o publish
+
+      - name: Velopack-pakket maken en publiceren
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          dotnet tool install -g vpk --version $env:VELOPACK_VERSION
+          $repo = "${{ github.server_url }}/${{ github.repository }}"
+          # Vorige release ophalen zodat er een kleine delta-update gemaakt kan worden.
+          vpk download github -o Releases --repoUrl $repo --token ${{ secrets.GITHUB_TOKEN }}
+          vpk pack -o Releases --packId Tijdsregistratie --packVersion ${{ steps.version.outputs.version }} `
+                   --packDir publish --mainExe Tijdsregistratie.exe --packTitle "Tijdsregistratie"
+          vpk upload github -o Releases --repoUrl $repo --token ${{ secrets.GITHUB_TOKEN }} `
+                   --publish --releaseName "Tijdsregistratie ${{ steps.version.outputs.version }}" `
+                   --tag ${{ github.ref_name }}
+
+      - name: Build bewaren (niet-release)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tijdsregistratie-${{ steps.version.outputs.version }}
+          path: publish
+          retention-days: 7

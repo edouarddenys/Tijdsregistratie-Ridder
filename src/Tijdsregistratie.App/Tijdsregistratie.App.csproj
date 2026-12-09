@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Tijdsregistratie</AssemblyName>
+    <RootNamespace>Tijdsregistratie.App</RootNamespace>
+    <StartupObject>Tijdsregistratie.App.Program</StartupObject>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>Tijdsregistratie</Product>
+    <Version Condition="'$(Version)' == ''">0.1.0</Version>
+    <!-- DPI wordt via app.manifest geregeld (nodig voor WPF); WinForms-waarschuwing negeren. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+    <!-- Wordt door de GitHub-workflow ingevuld met https://github.com/<eigenaar>/<repo> -->
+    <UpdateRepoUrl Condition="'$(UpdateRepoUrl)' == ''"></UpdateRepoUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms enkel voor het tray-icoon: vermijd naamconflicten met WPF. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="UpdateRepoUrl" Value="$(UpdateRepoUrl)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tijdsregistratie.Core\Tijdsregistratie.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -10,6 +10,10 @@ Klein Windows-programma om de tijd per productiebon bij te houden.
 - Om **16:30** volgt het **dagoverzicht**: tijden nakijken en aanpassen, splitsen op een tekening, en uren aanvullen (bij minder dan 8 u krijg je die vraag zelf). Daarna wordt alles **opgeslagen in Excel**.
 - **Updates** gaan via GitHub Releases. Iedereen krijgt een nieuwe versie automatisch.
 
+> 👉 **Stap-voor-stap handleiding (installeren, gebruiken, nieuwe versie uitbrengen): [INSTALLATIE.md](INSTALLATIE.md)**
+>
+> Installer downloaden: **https://github.com/edouarddenys/Tijdsregistratie-Ridder/releases/latest** → `Tijdsregistratie-win-Setup.exe`
+
 > De koppeling met **Ridder iQ** volgt in een tweede fase. De code is daarop voorzien: zie [Ridder-koppeling later](#ridder-koppeling-later).
 
 ---
@@ -57,12 +61,8 @@ De gegevens per dag staan in `%APPDATA%\Tijdsregistratie\dagen\` (json) en het l
 
 ### Een (nieuwe) versie uitbrengen
 
-```bash
-git tag v1.0.0
-```
-```bash
-git push origin v1.0.0
-```
+Op GitHub: tabblad **Actions** → **Bouwen en publiceren** → **Run workflow** → versienummer invullen (bv. `1.0.1`) → **Run workflow**.
+Een tag pushen werkt ook (`git tag v1.0.1` en daarna `git push origin v1.0.1`).
 
 De GitHub Action (`.github/workflows/release.yml`) test, bouwt en publiceert automatisch een release met:
 - `Tijdsregistratie-win-Setup.exe`: de installer voor nieuwe collega's,
@@ -72,7 +72,7 @@ Draaiende programma's controleren elke 3 uur op updates, en ook bij het opstarte
 - **meteen**, als het programma net opgestart is en de teller nog niet loopt (dus meestal 's morgens),
 - anders bij de **volgende start**, of als de gebruiker in ☰ op *"Update naar versie … installeren"* klikt.
 
-Gebruik telkens een hoger versienummer (`v1.0.1`, `v1.1.0`, …). Een push naar `main` zonder tag bouwt en test alleen.
+Gebruik telkens een hoger versienummer (`1.0.1`, `1.1.0`, …). Een gewone push naar `main` bouwt en test alleen.
 
 ### Gedeelde instellingen (`src/Tijdsregistratie.App/appsettings.json`)
 

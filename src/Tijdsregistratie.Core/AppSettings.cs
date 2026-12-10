@@ -168,6 +168,12 @@ public sealed class SolidWorksSettings
     public string DescriptionProperty { get; set; } = "Description";
     /// <summary>Ook markeringen opslaan als de teller gepauzeerd is.</summary>
     public bool MarkWhilePaused { get; set; } = false;
+
+    /// <summary>Vragen om de teller te starten als er in SolidWorks gewerkt wordt terwijl hij gepauzeerd is.</summary>
+    public bool PromptWhenPaused { get; set; } = true;
+
+    /// <summary>Zoveel minuten na het pauzeren nog niet vragen (je klikt misschien nog even verder).</summary>
+    public int PromptGraceMinutes { get; set; } = 2;
 }
 
 /// <summary>Leest tijden als "12:00" of "12:00:00".</summary>

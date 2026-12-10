@@ -30,6 +30,9 @@ public sealed class TimerService
     public RuntimeState State => _state;
     public string PauseReason { get; private set; } = "";
 
+    /// <summary>Wanneer er (in deze sessie van het programma) laatst gepauzeerd werd.</summary>
+    public DateTime? PausedAt { get; private set; }
+
     public event Action? Changed;
     /// <summary>De pc was een tijd "weg" terwijl de teller liep (bv. slaapstand die Windows niet meldde).</summary>
     public event Action<DateTime>? GapDetected;
@@ -105,6 +108,7 @@ public sealed class TimerService
         // Segmenten van enkele seconden (per ongeluk gestart) weggooien.
         if (open.Duration(end) < TimeSpan.FromSeconds(30)) Today.Segments.Remove(open);
         PauseReason = reason;
+        PausedAt = _clock.Now;
         Save();
     }
 

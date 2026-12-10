@@ -155,6 +155,7 @@ Ga naar Windows-**Instellingen** → **Apps** → **Tijdsregistratie** → **Ver
 | 12:00 | teller **pauzeert** (middagpauze) |
 | 12:30 | vraagt "Teller opnieuw starten?" |
 | Tekening, onderdeel of samenstelling openen in SolidWorks | **markering** met nummer + omschrijving |
+| Werken in SolidWorks terwijl de teller **gepauzeerd** is | vraagt "Je werkt in SolidWorks, maar de teller staat op pauze. Teller starten?" |
 | 16:30 | **dagoverzicht** opent |
 
 Bij de vraag "Teller starten?" heb je drie keuzes:
@@ -162,6 +163,9 @@ Bij de vraag "Teller starten?" heb je drie keuzes:
 - **▶ Verder op …**: gaat verder op de laatst gebruikte bon.
 - **Andere bon…**: kies een andere bon.
 - **Later**: na 15 minuten vraagt het programma het opnieuw.
+- **Vandaag niet meer** (alleen bij de SolidWorks-vraag): vandaag geen vragen meer bij werken in SolidWorks.
+
+De SolidWorks-vraag komt als je een ander bestand opent, of als SolidWorks vooraan staat en je muis of toetsenbord gebruikt. Na zelf pauzeren wacht het programma eerst 2 minuten. Na "Later" wacht het 15 minuten.
 
 ### Het dagoverzicht (einde van de dag)
 
@@ -209,6 +213,7 @@ Wat er daarna bij de collega's gebeurt:
 | "Bonnenlijst niet gevonden" | Klopt het pad (met dubbele `\\`)? Kan je de map openen in Verkenner? |
 | "Kon … niet opslaan. Staat het bestand open in Excel?" | Sluit de timesheet in Excel en klik opnieuw op opslaan. |
 | Geen markeringen van SolidWorks | De teller moet lopen. Draait SolidWorks *als administrator*, dan kan het programma het niet uitlezen: start SolidWorks normaal. Een nieuw, nog niet opgeslagen bestand krijgt geen markering. |
+| SolidWorks-vraag is storend | Kies **Vandaag niet meer**, of zet `"PromptWhenPaused": false` onder `"SolidWorks"` in je persoonlijke instellingen. `"PromptGraceMinutes"` bepaalt hoe lang na het pauzeren er niets gevraagd wordt. |
 | Omschrijving is leeg | De eigenschap heet bij jullie anders dan `Description`. Pas `"DescriptionProperty"` aan (onder `"SolidWorks"` in `instellingen.json` of `appsettings.json`). |
 | "Ridder-database niet bereikbaar of query ongeldig" | De melding zegt meer. Vaak heeft de gebruiker geen leesrechten (IT), klopt de server/database in `ConnectionString` niet, of de query (laat ze testen in SQL Server Management Studio). |
 | "De Ridder-query geeft geen kolom 'Bonnummer' terug" | Zet `AS Bonnummer` achter het veld met het bonnummer in de query. |

@@ -4,7 +4,7 @@ Klein Windows-programma om de tijd per productiebon bij te houden.
 
 - Een klein venster staat altijd op de voorgrond, met een teller, start/pauze (▶/⏸), "andere bon" (⇄) en een menu (☰).
 - Bij het starten kies je de **productiebon**, rechtstreeks **uit Ridder iQ** (alleen-lezen uit de SQL-database) of uit een Excel-export. Je zoekt op **klantnaam, omschrijving, bon- of ordernummer**. Recent gebruikte bonnen staan bovenaan, en een nieuw nummer intikken mag ook.
-- Wordt er in **SolidWorks** een tekening, onderdeel of samenstelling geopend, dan komt er een **markering** met het nummer en de omschrijving. Zo kan je in het dagoverzicht tijd die bij een ander project hoort aan de juiste bon toewijzen.
+- Wordt er in **SolidWorks** een tekening, onderdeel of samenstelling geopend, dan komt er een **markering** met het nummer en de omschrijving. Zo kan je in het dagoverzicht tijd die bij een ander project hoort aan de juiste bon toewijzen. Werk je in SolidWorks terwijl de teller gepauzeerd is, dan vraagt het programma of de teller weer mag starten.
 - **Automatisch pauzeren** gebeurt bij laptop dichtklappen, slaapstand, vergrendelen (Win+L, instelbaar), afmelden/afsluiten en om **12:00**.
 - **Meldingen "Teller starten?"** komen 's morgens bij het opstarten of om 7:00, na het openklappen of ontgrendelen, en om **12:30**. "Later" herinnert opnieuw na 15 minuten.
 - Om **16:30** volgt het **dagoverzicht**: tijden nakijken en aanpassen, splitsen op een tekening, en uren aanvullen (bij minder dan 8 u krijg je die vraag zelf). Daarna wordt alles **opgeslagen in Excel**.

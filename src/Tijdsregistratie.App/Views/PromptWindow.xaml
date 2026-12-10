@@ -13,9 +13,14 @@
                 HorizontalContentAlignment="Left" Click="OnContinue">
             <TextBlock x:Name="ContinueText" TextTrimming="CharacterEllipsis" />
         </Button>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="Andere bon…" Click="OnOther" />
-            <Button Content="Later" Click="OnLater" />
-        </StackPanel>
+        <DockPanel>
+            <Button x:Name="MuteButton" Content="Vandaag niet meer" Click="OnMuteToday" Margin="0" Visibility="Collapsed"
+                    Background="Transparent" BorderThickness="0" Foreground="{StaticResource Muted}" Cursor="Hand"
+                    ToolTip="Vandaag geen vragen meer bij werken in SolidWorks" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Andere bon…" Click="OnOther" />
+                <Button Content="Later" Click="OnLater" />
+            </StackPanel>
+        </DockPanel>
     </StackPanel>
 </Window>

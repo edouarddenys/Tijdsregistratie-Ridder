@@ -30,6 +30,8 @@ public partial class App : Application
     private DayOverviewWindow? _overview;
     private DispatcherTimer? _tick;
     private DateTime? _remindAt;
+    private DateTime _solidWorksQuietUntil = DateTime.MinValue;
+    private DateOnly? _solidWorksMutedOn;
     private DateTime _nextUpdateCheck;
     private readonly DateTime _startedAt = DateTime.Now;
     private EventWaitHandle? _showSignal;
@@ -95,6 +97,7 @@ public partial class App : Application
             {
                 if (Timer.IsRunning || Settings.SolidWorks.MarkWhilePaused) Timer.AddMark(mark);
             });
+            _solidWorks.Activity += label => Dispatcher.BeginInvoke(() => OnSolidWorksActivity(label));
         }
 
         Timer.Changed += OnTimerChanged;
@@ -234,11 +237,22 @@ public partial class App : Application
     public void StartOn(BonInfo bon)
     {
         Timer.Start(bon);
+        // Het SolidWorks-bestand dat al open staat ook markeren, zodat het blok later te splitsen is.
+        if (_solidWorks?.CurrentMark is { } current)
+        {
+            Timer.AddMark(new Mark
+            {
+                Time = DateTime.Now,
+                DrawingNumber = current.DrawingNumber,
+                Description = current.Description,
+                FilePath = current.FilePath,
+            });
+        }
         ClosePrompt();
         _remindAt = null;
     }
 
-    public void ShowPrompt(string message)
+    public void ShowPrompt(string message, bool fromSolidWorks = false)
     {
         _remindAt = null;
         if (_prompt == null)
@@ -247,12 +261,42 @@ public partial class App : Application
             _prompt.Closed += (_, _) => _prompt = null;
             _prompt.Snoozed += () =>
             {
+                var minutes = Math.Max(5, Settings.RemindAgainMinutes);
                 if (Settings.RemindAgainMinutes > 0) _remindAt = DateTime.Now.AddMinutes(Settings.RemindAgainMinutes);
+                // Na "Later" ook SolidWorks een tijdje niet laten vragen.
+                _solidWorksQuietUntil = DateTime.Now.AddMinutes(minutes);
+            };
+            _prompt.MutedToday += () =>
+            {
+                _solidWorksMutedOn = DateOnly.FromDateTime(DateTime.Now);
+                Log.Info("SolidWorks-meldingen uit voor vandaag");
             };
         }
-        _prompt.Setup(message, Timer.LastBon);
+        _prompt.Setup(message, Timer.LastBon, showMuteToday: fromSolidWorks);
         _prompt.ShowNearCorner();
     }
+
+    /// <summary>Er wordt in SolidWorks gewerkt: staat de teller stil, vraag dan om te starten.</summary>
+    private void OnSolidWorksActivity(string documentLabel)
+    {
+        var now = DateTime.Now;
+        if (Timer.IsRunning || !Settings.SolidWorks.PromptWhenPaused) return;
+        if (_prompt is { IsVisible: true }) return;                       // er staat al een vraag open
+        if (_solidWorksMutedOn == DateOnly.FromDateTime(now)) return;      // "vandaag niet meer"
+        if (now < _solidWorksQuietUntil) return;                          // net "Later" gekozen
+        if (Timer.PausedAt is { } paused && now - paused < TimeSpan.FromMinutes(Settings.SolidWorks.PromptGraceMinutes))
+            return;                                                       // net zelf gepauzeerd
+        if (OwnedDialogOpen()) return;                                    // bv. bonkiezer of dagoverzicht open
+
+        _solidWorksQuietUntil = now.AddMinutes(1); // niet elke paar seconden opnieuw
+        Log.Info($"SolidWorks-activiteit tijdens pauze ({documentLabel})");
+        var what = string.IsNullOrWhiteSpace(documentLabel) ? "in SolidWorks" : $"in SolidWorks ({documentLabel})";
+        ShowPrompt($"Je werkt {what}, maar de teller staat {(Timer.Status == TimerState.Idle ? "nog niet aan" : "op pauze")}.\nTeller starten?",
+            fromSolidWorks: true);
+    }
+
+    private bool OwnedDialogOpen() =>
+        Windows.OfType<Window>().Any(w => w.IsVisible && w is BonPickerWindow or HoursDialog or DayOverviewWindow);
 
     private void ClosePrompt() => _prompt?.Close();
 

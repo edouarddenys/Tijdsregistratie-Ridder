@@ -13,13 +13,17 @@ public partial class PromptWindow : Window
     /// <summary>Gebruiker koos "Later".</summary>
     public event Action? Snoozed;
 
+    /// <summary>Gebruiker koos "Vandaag niet meer" (enkel bij vragen vanuit SolidWorks).</summary>
+    public event Action? MutedToday;
+
     public PromptWindow()
     {
         InitializeComponent();
     }
 
-    public void Setup(string message, BonInfo? lastBon)
+    public void Setup(string message, BonInfo? lastBon, bool showMuteToday = false)
     {
+        MuteButton.Visibility = showMuteToday ? Visibility.Visible : Visibility.Collapsed;
         MessageText.Text = message;
         _lastBon = lastBon;
         if (lastBon != null)
@@ -57,6 +61,13 @@ public partial class PromptWindow : Window
         var bon = BonPickerWindow.Pick(null, "Op welke productiebon wil je registreren?");
         if (bon != null) App.Current.StartOn(bon);
         else Show();
+    }
+
+    private void OnMuteToday(object sender, RoutedEventArgs e)
+    {
+        MutedToday?.Invoke();
+        Snoozed?.Invoke();
+        Close();
     }
 
     private void OnLater(object sender, RoutedEventArgs e)

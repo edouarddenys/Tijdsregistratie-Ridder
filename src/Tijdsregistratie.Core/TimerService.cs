@@ -86,12 +86,7 @@ public sealed class TimerService
             if (open.BonNumber == bon.Number) return;
             open.End = now;
         }
-        Today.Segments.Add(new Segment
-        {
-            Start = now,
-            BonNumber = bon.Number,
-            BonDescription = bon.Description,
-        });
+        Today.Segments.Add(new Segment { Start = now, Bon = bon });
         PauseReason = "";
         Today.ExportedAt = null; // nieuwe uren na het opslaan: dag moet opnieuw gecontroleerd worden
         RememberBon(bon);
@@ -176,7 +171,7 @@ public sealed class TimerService
 
     private void RememberBon(BonInfo bon)
     {
-        _state.RecentBons.RemoveAll(b => b.Number == bon.Number);
+        _state.RecentBons.RemoveAll(b => b.SameNumber(bon.Number));
         _state.RecentBons.Insert(0, bon);
         if (_state.RecentBons.Count > MaxRecentBons) _state.RecentBons.RemoveRange(MaxRecentBons, _state.RecentBons.Count - MaxRecentBons);
     }

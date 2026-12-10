@@ -17,41 +17,63 @@ Projectpagina: **https://github.com/edouarddenys/Tijdsregistratie-Ridder**
 
 ## Deel 1 – Eenmalig klaarzetten (beheerder)
 
-### Stap 1.1 – Bonnenlijst klaarzetten (optioneel, maar aangeraden)
+### Stap 1.1 – Een gedeeld instellingenbestand op het netwerk
 
-Maak een Excel-bestand met je productiebonnen op een plaats die iedereen kan lezen, bv. een gedeelde netwerkmap:
+Deze GitHub-repository is **publiek**. Bedrijfsgegevens zoals de databaseserver en de netwerkpaden zet je daarom **niet** op GitHub, maar in één bestand op jullie netwerk. Ook voordeel: wijzigingen gelden meteen voor iedereen (na een herstart van het programma), zonder nieuwe versie.
 
-| A: Bonnummer | B: Omschrijving |
-|---|---|
-| PB24001 | Frame transportband |
-| PB24002 | Bordes hal 3 |
+1. Maak een map, bv. `\\SERVER\Tijdsregistratie`.
+   - Iedereen: **lezen**.
+   - Alleen de beheerder: **schrijven**.
+2. Kopieer [`voorbeeld/instellingen.json`](voorbeeld/instellingen.json) naar die map als `instellingen.json`.
+3. Open het met Kladblok en pas het aan zoals beschreven in stap 1.2 en 1.3.
+4. Laat het programma dit bestand vinden. Kies één van deze twee manieren:
+   - **Voor iedereen tegelijk:** op GitHub, in `src/Tijdsregistratie.App/appsettings.json`, vul je bij `"SharedConfigPath"` het pad in. Schrijf elke backslash dubbel: `"\\\\SERVER\\Tijdsregistratie\\instellingen.json"`. Dit vraagt een nieuwe versie (Deel 4). Het pad van een netwerkmap is weinig gevoelig, maar wil je het niet publiek, gebruik dan de tweede manier.
+   - **Per pc:** **☰** → *Persoonlijke instellingen…* en voeg dezelfde regel `"SharedConfigPath": "…"` toe.
 
-- De eerste rij mag een kopregel zijn.
-- CSV (met `;`) mag ook. Een voorbeeld staat in [`voorbeeld/bonnen.csv`](voorbeeld/bonnen.csv).
-- Het bestand mag openstaan in Excel terwijl het programma het leest.
-- Zonder lijst werkt het programma ook: je tikt het bonnummer dan zelf in.
+### Stap 1.2 – Waar komen de productiebonnen vandaan?
 
-Noteer het volledige pad, bv. `\\SERVER\Productie\bonnen.xlsx`.
+Ridder iQ heeft geen openbare REST-API. Het programma kan de bonnen op twee manieren ophalen. In de bonkiezer kan je daarna zoeken op **klantnaam, omschrijving, bonnummer of ordernummer**.
 
-### Stap 1.2 – Map voor de timesheets kiezen
+**A. Rechtstreeks uit de Ridder-database (aanbevolen, altijd actueel)**
 
-Elke medewerker krijgt per maand één Excel-bestand: `Timesheet_<naam>_2026-12.xlsx`.
+Ridder iQ bewaart alles in een Microsoft SQL Server-database. Het programma **leest** daar de bonnen uit, en schrijft er **nooit** iets in. Het aanvaardt ook alleen een SELECT-query.
 
-- Wil je die centraal hebben, kies dan een gedeelde map, bv. `\\SERVER\Uren`. Met `\\SERVER\Uren\%USERNAME%` krijgt iedereen een eigen submap.
-- Laat je dit leeg, dan komen ze bij elke gebruiker in **Documenten\Tijdsregistratie**.
+Vraag aan **IT** of jullie **Ridder-partner**:
+1. De **servernaam** en de **databasenaam** van Ridder.
+2. **Leesrechten** voor de collega's met hun Windows-login (bv. via een AD-groep). Dan is er geen wachtwoord nodig. Nog beter: een aparte view met alleen de nodige kolommen.
+3. De juiste **query** voor de open productiebonnen. Die moet vier kolommen teruggeven: `Bonnummer`, `Omschrijving`, `Klant` en `Ordernummer`.
+   - In [`voorbeeld/instellingen.json`](voorbeeld/instellingen.json) staat een voorbeeldquery op `R_JOBORDER`, `R_ORDER` en `R_RELATION`.
+   - **Laat die nakijken**: tabel- en veldnamen en het filter op "open" verschillen per Ridder-versie en inrichting.
 
-### Stap 1.3 – Instellingen invullen op GitHub
+Vul dan in `instellingen.json` in:
+```json
+"BonSource": "RidderDatabase",
+"RidderDatabase": {
+  "ConnectionString": "Server=SQLSERVER\\RIDDER;Database=BEDRIJF;Integrated Security=true;TrustServerCertificate=true;ApplicationIntent=ReadOnly",
+  "Query": "SELECT … AS Bonnummer, … AS Omschrijving, … AS Klant, … AS Ordernummer FROM …"
+}
+```
 
-1. Ga naar https://github.com/edouarddenys/Tijdsregistratie-Ridder en meld je aan.
-2. Klik op de map **`src`** → **`Tijdsregistratie.App`** → bestand **`appsettings.json`**.
-3. Klik rechtsboven op het **potloodje** (*Edit this file*).
-4. Vul in, en zet telkens **twee** backslashes (`\\`) waar je er normaal één typt:
-   ```json
-   "BonListPath": "\\\\SERVER\\Productie\\bonnen.xlsx",
-   "ExportFolder": "\\\\SERVER\\Uren\\%USERNAME%",
-   ```
-   Pas eventueel ook de tijden aan (`"EndOfDay": "16:30"` enz.).
-5. Klik op **Commit changes…** en dan nog eens op **Commit changes**.
+Goed om te weten:
+- De lijst wordt op elke pc bewaard. Thuis of zonder netwerk werkt de bonkiezer dus met de laatst opgehaalde lijst.
+- Testen: open **☰** → *Bonnen vernieuwen*. Je ziet hoeveel bonnen er zijn, of de foutmelding.
+
+**B. Uit een Excel-export (zonder databasetoegang)**
+
+Laat Ridder regelmatig een lijst met open productiebonnen exporteren naar Excel of CSV, met een kopregel met (een deel van) deze kolommen: **Bonnummer, Ordernummer, Klant, Omschrijving**. De volgorde maakt niet uit. Zie [`voorbeeld/bonnen.csv`](voorbeeld/bonnen.csv).
+```json
+"BonSource": "Bestand",
+"BonListPath": "\\\\SERVER\\Productie\\bonnen.xlsx"
+```
+
+Geen van beide ingesteld? Dan werkt het programma ook: je tikt het bonnummer dan zelf in.
+
+### Stap 1.3 – Map voor de timesheets
+
+Elke medewerker krijgt per maand één Excel-bestand: `Timesheet_<naam>_2026-12.xlsx`, met daarin ook de klant en het ordernummer.
+
+- In `instellingen.json`: `"ExportFolder": "\\\\SERVER\\Uren\\%USERNAME%"`. Zo krijgt iedereen een eigen submap.
+- Laat je dit leeg, dan komen de bestanden bij elke gebruiker in **Documenten\Tijdsregistratie**.
 
 ### Stap 1.4 – De eerste versie maken
 
@@ -114,7 +136,11 @@ Ga naar Windows-**Instellingen** → **Apps** → **Tijdsregistratie** → **Ver
 
 ### Een bon kiezen
 
-- Begin te typen: het programma zoekt op nummer **en** omschrijving.
+- Begin te typen: het programma zoekt in **bonnummer, ordernummer, klantnaam en omschrijving** tegelijk.
+  - Meerdere woorden mogen, bv. `janssens trap`.
+  - Wil je alleen in één veld zoeken? Kies rechts bij *Zoeken in*: **Klantnaam**, **Omschrijving** of **Bon-/ordernummer**.
+- Klik op een kolomkop (Bon, Order, Klant, Omschrijving) om te sorteren.
+- **↻ Vernieuwen** haalt de bonnen opnieuw op uit Ridder.
 - ★ = bonnen die je recent gebruikte.
 - Staat je bon er niet in? Tik het nummer volledig in en kies **"+ nieuw bonnummer gebruiken"**.
 - Bevestig met **Enter** of een dubbelklik.
@@ -128,7 +154,7 @@ Ga naar Windows-**Instellingen** → **Apps** → **Tijdsregistratie** → **Ver
 | Laptop openklappen / ontgrendelen | vraagt "Welkom terug! Teller starten?" |
 | 12:00 | teller **pauzeert** (middagpauze) |
 | 12:30 | vraagt "Teller opnieuw starten?" |
-| Tekening openen in SolidWorks | **markering** met tekeningnummer + omschrijving |
+| Tekening, onderdeel of samenstelling openen in SolidWorks | **markering** met nummer + omschrijving |
 | 16:30 | **dagoverzicht** opent |
 
 Bij de vraag "Teller starten?" heb je drie keuzes:
@@ -140,10 +166,10 @@ Bij de vraag "Teller starten?" heb je drie keuzes:
 ### Het dagoverzicht (einde van de dag)
 
 1. **Kijk de registraties na.** Dubbelklik op een start- of eindtijd om die te verbeteren (bv. `7:45`, `745` of `7.45`).
-2. **Hoort een tekening bij een ander project?**
-   - Klik rechts in de lijst *Geopende tekeningen* op die tekening.
-   - Klik op **"Vanaf deze tekening → andere bon…"** en kies de juiste bon.
-   - Kies **Ja** = alleen tot de volgende tekening, of **Nee** = tot het einde van dat blok.
+2. **Hoort een SolidWorks-bestand bij een ander project?**
+   - Klik rechts in de lijst *Geopende SolidWorks-bestanden* op dat bestand (tekening, onderdeel of samenstelling).
+   - Klik op **"Vanaf dit bestand → andere bon…"** en kies de juiste bon.
+   - Kies **Ja** = alleen tot het volgende bestand, of **Nee** = tot het einde van dat blok.
 3. Andere correcties:
    - **Bon wijzigen…**: geeft een registratie een andere bon.
    - **Splitsen op tijdstip…**: knipt een registratie in twee.
@@ -180,10 +206,13 @@ Wat er daarna bij de collega's gebeurt:
 | Probleem | Oplossing |
 |---|---|
 | Windows blokkeert de installer | **Meer informatie** → **Toch uitvoeren** (zie Deel 2). Blokkeert de virusscanner van het bedrijf het, vraag IT om een uitzondering voor `%LOCALAPPDATA%\Tijdsregistratie`. |
-| "Bonnenlijst niet gevonden" | Klopt het pad in `appsettings.json` (met dubbele `\\`)? Kan je de map openen in Verkenner? Na het aanpassen een nieuwe versie uitbrengen (Deel 4). |
+| "Bonnenlijst niet gevonden" | Klopt het pad (met dubbele `\\`)? Kan je de map openen in Verkenner? |
 | "Kon … niet opslaan. Staat het bestand open in Excel?" | Sluit de timesheet in Excel en klik opnieuw op opslaan. |
-| Geen markeringen van SolidWorks | De teller moet lopen. Standaard telt alleen een tekening (`.slddrw`), geen onderdeel. Draait SolidWorks *als administrator*, dan kan het programma het niet uitlezen: start SolidWorks normaal. |
-| Omschrijving van een tekening is leeg | De eigenschap heet bij jullie anders dan `Description`. Pas `"DescriptionProperty"` aan in `appsettings.json`. |
+| Geen markeringen van SolidWorks | De teller moet lopen. Draait SolidWorks *als administrator*, dan kan het programma het niet uitlezen: start SolidWorks normaal. Een nieuw, nog niet opgeslagen bestand krijgt geen markering. |
+| Omschrijving is leeg | De eigenschap heet bij jullie anders dan `Description`. Pas `"DescriptionProperty"` aan (onder `"SolidWorks"` in `instellingen.json` of `appsettings.json`). |
+| "Ridder-database niet bereikbaar of query ongeldig" | De melding zegt meer. Vaak heeft de gebruiker geen leesrechten (IT), klopt de server/database in `ConnectionString` niet, of de query (laat ze testen in SQL Server Management Studio). |
+| "De Ridder-query geeft geen kolom 'Bonnummer' terug" | Zet `AS Bonnummer` achter het veld met het bonnummer in de query. |
+| Bonkiezer toont "lijst van … wordt gebruikt" | De bron (Ridder/netwerk) was niet bereikbaar; de laatst opgehaalde lijst wordt gebruikt. |
 | GitHub Action mislukt (rood ✖) bij *Velopack-pakket maken* | Ga naar **Settings** → **Actions** → **General** → *Workflow permissions* → **Read and write permissions** → **Save** en probeer opnieuw. |
 | Updates komen niet binnen | **☰** → *Controleren op updates* toont de reden. De firewall moet `github.com` en `objects.githubusercontent.com` toelaten. |
 | Iets anders | Kijk in `%APPDATA%\Tijdsregistratie\log.txt`. Plak die regel in Verkenner om de map te openen. |

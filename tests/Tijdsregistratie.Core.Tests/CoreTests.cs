@@ -268,7 +268,7 @@ public class ExportAndSourceTests
         using var dir = new TempDir();
         var exporter = new ExcelExporter(dir.Path);
         var day = new DayLog { Date = new DateOnly(2026, 12, 9) };
-        day.Segments.Add(new Segment { Start = new DateTime(2026, 12, 9, 8, 0, 0), End = new DateTime(2026, 12, 9, 10, 30, 0), BonNumber = "PB1", BonDescription = "Frame" });
+        day.Segments.Add(new Segment { Start = new DateTime(2026, 12, 9, 8, 0, 0), End = new DateTime(2026, 12, 9, 10, 30, 0), Bon = new BonInfo("PB1", "Frame", "Janssens", "VO-1") });
         day.Marks.Add(new Mark { Time = new DateTime(2026, 12, 9, 9, 0, 0), DrawingNumber = "T-1", Description = "Ligger" });
         day.ManualEntries.Add(new ManualEntry { BonNumber = "PB2", Hours = 5.5 });
 
@@ -283,9 +283,11 @@ public class ExportAndSourceTests
         var ws = wb.Worksheet("Uren");
         Assert.Equal(4, ws.RowsUsed().Count()); // kop + 3
         Assert.Equal("PB1", ws.Cell(2, 3).GetString()); // 8/12 eerst
-        Assert.Equal(2.5, ws.Cell(3, 7).GetDouble());
-        Assert.Contains("T-1 – Ligger", ws.Cell(3, 8).GetString());
-        Assert.Equal(new TimeSpan(8, 0, 0), ws.Cell(3, 5).GetTimeSpan());
+        Assert.Equal("VO-1", ws.Cell(3, 4).GetString());
+        Assert.Equal("Janssens", ws.Cell(3, 5).GetString());
+        Assert.Equal(2.5, ws.Cell(3, 9).GetDouble());
+        Assert.Contains("T-1 – Ligger", ws.Cell(3, 10).GetString());
+        Assert.Equal(new TimeSpan(8, 0, 0), ws.Cell(3, 7).GetTimeSpan());
         var totals = wb.Worksheet("Per bon");
         Assert.Equal(4, totals.RowsUsed().Count());
     }
@@ -299,6 +301,7 @@ public class ExportAndSourceTests
         var bons = await new FileBonSource(path).GetBonsAsync();
         Assert.Equal(2, bons.Count);
         Assert.Equal("Frame A", bons[0].Description);
+        Assert.Equal("Kast; groot", bons[1].Description);
     }
 
     [Fact]
@@ -330,5 +333,121 @@ public class ExportAndSourceTests
         Assert.Equal(2, s.SolidWorks.PollSeconds);
         Assert.Equal("Omschrijving", s.SolidWorks.DescriptionProperty);
         Assert.Equal(new TimeOnly(12, 0), s.LunchStart);
+    }
+
+    [Fact]
+    public async Task Csv_columns_are_recognised_by_header_name()
+    {
+        using var dir = new TempDir();
+        var path = Path.Combine(dir.Path, "ridder-export.csv");
+        File.WriteAllLines(path, new[] { "Ordernummer;Klant;Bonnummer;Omschrijving", "VO-9;Peeters;PB9;Bordes" });
+        var bon = Assert.Single(await new FileBonSource(path).GetBonsAsync());
+        Assert.Equal(new BonInfo("PB9", "Bordes", "Peeters", "VO-9"), bon);
+    }
+
+    [Fact]
+    public async Task Csv_without_header_uses_fixed_column_order()
+    {
+        using var dir = new TempDir();
+        var path = Path.Combine(dir.Path, "b.csv");
+        File.WriteAllLines(path, new[] { "24001;Trap;Janssens;VO-1" });
+        Assert.Equal(new BonInfo("24001", "Trap", "Janssens", "VO-1"), Assert.Single(await new FileBonSource(path).GetBonsAsync()));
+    }
+
+    [Fact]
+    public async Task Missing_bon_file_throws_friendly_error_and_cache_is_used_afterwards()
+    {
+        using var dir = new TempDir();
+        var path = Path.Combine(dir.Path, "b.csv");
+        var cache = Path.Combine(dir.Path, "cache.json");
+        File.WriteAllLines(path, new[] { "PB1;Frame;Klant A;VO-1" });
+        var source = new CachingBonSource(new FileBonSource(path), cache);
+        Assert.Single(await source.GetBonsAsync());
+        Assert.Equal("", source.LastWarning);
+
+        File.Delete(path); // bv. netwerk niet bereikbaar
+        var cached = await source.GetBonsAsync();
+        Assert.Equal("Klant A", Assert.Single(cached).Customer);
+        Assert.Contains("niet bereikbaar", source.LastWarning);
+
+        await Assert.ThrowsAsync<BonSourceException>(() =>
+            new CachingBonSource(new FileBonSource(path), Path.Combine(dir.Path, "geen.json")).GetBonsAsync());
+    }
+
+    [Fact]
+    public void Search_on_customer_description_and_numbers()
+    {
+        var bons = new[]
+        {
+            new BonInfo("PB1", "Frame transportband", "Janssens Staalbouw", "VO-118"),
+            new BonInfo("PB2", "Bordes hal 3", "Peeters", "VO-120"),
+            new BonInfo("PB12", "Trap", "Janssens Staalbouw", "VO-121"),
+        };
+        Assert.Equal(new[] { "PB1", "PB12" }, BonSearch.Filter(bons, "janssens").Select(b => b.Number));
+        Assert.Equal(new[] { "PB12" }, BonSearch.Filter(bons, "janssens trap").Select(b => b.Number));
+        Assert.Empty(BonSearch.Filter(bons, "janssens", BonSearch.Field.Omschrijving));
+        Assert.Equal(new[] { "PB2" }, BonSearch.Filter(bons, "VO-120", BonSearch.Field.Nummer).Select(b => b.Number));
+        Assert.Equal("PB1", BonSearch.Filter(bons, "pb1").First().Number); // exacte treffer eerst
+    }
+
+    [Theory]
+    [InlineData("SELECT a AS Bonnummer FROM R_JOBORDER", true)]
+    [InlineData("  -- commentaar\nselect * from x where y = 'update'", true)]
+    [InlineData("WITH c AS (SELECT 1 AS Bonnummer) SELECT * FROM c", true)]
+    [InlineData("DELETE FROM R_JOBORDER", false)]
+    [InlineData("SELECT 1; DROP TABLE x", false)]
+    [InlineData("SELECT * INTO kopie FROM x", false)]
+    [InlineData("EXEC sp_iets", false)]
+    public void Ridder_query_must_be_select_only(string query, bool ok) =>
+        Assert.Equal(ok, RidderDatabaseBonSource.IsSelectOnly(query));
+
+    [Fact]
+    public void Layered_settings_use_network_file_when_present()
+    {
+        using var dir = new TempDir();
+        var app = Path.Combine(dir.Path, "appsettings.json");
+        var shared = Path.Combine(dir.Path, "gedeeld.json");
+        var user = Path.Combine(dir.Path, "user.json");
+        File.WriteAllText(app, $$"""{ "SharedConfigPath": "{{shared.Replace("\\", "\\\\")}}", "EndOfDay": "16:00" }""");
+        File.WriteAllText(shared, """{ "BonSource": "RidderDatabase", "RidderDatabase": { "Query": "SELECT 1 AS Bonnummer" }, "EndOfDay": "16:15" }""");
+        File.WriteAllText(user, """{ "EndOfDay": "17:00" }""");
+
+        var s = AppSettings.LoadLayered(app, user);
+        Assert.Equal(BonSourceType.RidderDatabase, s.BonSource);
+        Assert.Equal("SELECT 1 AS Bonnummer", s.RidderDatabase.Query);
+        Assert.Equal(new TimeOnly(17, 0), s.EndOfDay);
+        Assert.Contains(".sldprt", s.SolidWorks.FileExtensions);
+
+        File.Delete(shared); // netwerk weg: gewoon verder met lokale instellingen
+        Assert.Equal(BonSourceType.Bestand, AppSettings.LoadLayered(app, user).BonSource);
+    }
+
+    [Fact]
+    public void Excel_export_reads_files_from_older_version()
+    {
+        using var dir = new TempDir();
+        var path = Path.Combine(dir.Path, ExcelExporter.FileNameFor("jan", new DateOnly(2026, 12, 1)));
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("Uren");
+            string[] old = { "Datum", "Medewerker", "Bon", "Omschrijving", "Start", "Einde", "Uren", "Tekeningen", "Opmerking" };
+            for (var i = 0; i < old.Length; i++) ws.Cell(1, i + 1).Value = old[i];
+            ws.Cell(2, 1).Value = new DateTime(2026, 12, 1);
+            ws.Cell(2, 2).Value = "jan";
+            ws.Cell(2, 3).Value = "PB7";
+            ws.Cell(2, 7).Value = 3.25;
+            ws.Cell(2, 8).Value = "T-7";
+            wb.SaveAs(path);
+        }
+        var day = new DayLog { Date = new DateOnly(2026, 12, 2) };
+        day.ManualEntries.Add(new ManualEntry { Bon = new BonInfo("PB8", "x", "Klant"), Hours = 1 });
+        new ExcelExporter(dir.Path).Export(day, "jan", DateTime.Now);
+
+        using var result = new XLWorkbook(path);
+        var sheet = result.Worksheet("Uren");
+        Assert.Equal("PB7", sheet.Cell(2, 3).GetString());
+        Assert.Equal(3.25, sheet.Cell(2, 9).GetDouble());
+        Assert.Equal("T-7", sheet.Cell(2, 10).GetString());
+        Assert.Equal("Klant", sheet.Cell(3, 5).GetString());
     }
 }

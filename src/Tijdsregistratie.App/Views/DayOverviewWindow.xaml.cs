@@ -9,7 +9,7 @@ using Tijdsregistratie.Core;
 
 namespace Tijdsregistratie.App.Views;
 
-/// <summary>Controle van de dag: tijden aanpassen, splitsen op tekeningen, aanvullen en opslaan.</summary>
+/// <summary>Controle van de dag: tijden aanpassen, splitsen op SolidWorks-bestanden, aanvullen en opslaan.</summary>
 public partial class DayOverviewWindow : Window
 {
     private static App App => App.Current;
@@ -132,8 +132,7 @@ public partial class DayOverviewWindow : Window
         if (bon == null) return;
         foreach (var r in rows)
         {
-            r.Segment.BonNumber = bon.Number;
-            r.Segment.BonDescription = bon.Description;
+            r.Segment.Bon = bon;
         }
         SplitService.MergeAdjacent(_day);
         Save();
@@ -180,12 +179,12 @@ public partial class DayOverviewWindow : Window
 
     private void OnSplitFromMark(object sender, RoutedEventArgs e)
     {
-        if (MarksList.SelectedItem is not MarkRow row) { Info("Selecteer eerst een tekening in de lijst rechts."); return; }
+        if (MarksList.SelectedItem is not MarkRow row) { Info("Selecteer eerst een SolidWorks-bestand in de lijst rechts."); return; }
         var mark = row.Mark;
         var seg = _day.Segments.FirstOrDefault(s => s.Start <= mark.Time && (s.End is null || s.End > mark.Time));
-        if (seg == null) { Info("Deze tekening werd geopend toen de teller niet liep: er is geen tijd om toe te wijzen."); return; }
+        if (seg == null) { Info("Dit bestand werd geopend toen de teller niet liep: er is geen tijd om toe te wijzen."); return; }
 
-        var bon = BonPickerWindow.Pick(this, $"Tekening {mark} ({mark.Time:HH:mm}) – bij welke bon hoort deze tijd?");
+        var bon = BonPickerWindow.Pick(this, $"{(mark.Kind.Length > 0 ? mark.Kind : "Bestand")} {mark} ({mark.Time:HH:mm}) – bij welke bon hoort deze tijd?");
         if (bon == null) return;
 
         DateTime? to = seg.End;
@@ -194,7 +193,7 @@ public partial class DayOverviewWindow : Window
         {
             var answer = MessageBox.Show(this,
                 $"Welke tijd hoort bij bon {bon.Number}?\n\n" +
-                $"Ja  =  van {mark.Time:HH:mm} tot de volgende tekening ({next.Time:HH:mm}, {next})\n" +
+                $"Ja  =  van {mark.Time:HH:mm} tot het volgende SolidWorks-bestand ({next.Time:HH:mm}, {next})\n" +
                 $"Nee =  van {mark.Time:HH:mm} tot het einde van dit blok ({seg.End?.ToString("HH:mm") ?? "nu, de teller loopt verder op deze bon"})",
                 "Tijd toewijzen", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (answer == MessageBoxResult.Cancel) return;
@@ -216,8 +215,7 @@ public partial class DayOverviewWindow : Window
         if (result == null) return false;
         _day.ManualEntries.Add(new ManualEntry
         {
-            BonNumber = bon.Number,
-            BonDescription = bon.Description,
+            Bon = bon,
             Hours = result.Value.Hours,
             Note = result.Value.Note,
         });
@@ -338,6 +336,7 @@ public partial class DayOverviewWindow : Window
         public string HoursText => HoursDialog.FormatHours(Segment.Duration(DateTime.Now).TotalHours);
         public string Bon => Segment.BonNumber;
         public string Description => Segment.BonDescription;
+        public string Customer => Segment.BonCustomer;
         public string Drawings => string.Join(", ", _day.MarksIn(Segment, DateTime.Now).Select(m => m.DrawingNumber).Distinct());
 
         public string Note
@@ -367,6 +366,7 @@ public partial class DayOverviewWindow : Window
         public string TimeText => Mark.Time.ToString("HH:mm");
         public string Number => Mark.DrawingNumber;
         public string Description => Mark.Description;
+        public string KindText => Mark.Kind;
         public string BonText
         {
             get

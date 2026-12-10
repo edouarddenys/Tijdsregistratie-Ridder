@@ -1,7 +1,7 @@
 <Window x:Class="Tijdsregistratie.App.Views.BonPickerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Productiebon kiezen" Width="460" Height="480"
+        Title="Productiebon kiezen" Width="780" Height="540" MinWidth="520" MinHeight="320"
         Style="{StaticResource DialogWindow}"
         WindowStartupLocation="CenterOwner" Topmost="True" ShowInTaskbar="False"
         ResizeMode="CanResizeWithGrip">
@@ -9,34 +9,52 @@
         <TextBlock x:Name="Question" DockPanel.Dock="Top" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"
                    Text="Op welke productiebon wil je registreren?" TextWrapping="Wrap" />
 
-        <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Padding="4" FontSize="14"
-                 TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"
-                 ToolTip="Zoek op bonnummer of omschrijving, of tik een nieuw bonnummer in" />
+        <Grid DockPanel.Dock="Top">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="SearchBox" Padding="4" FontSize="14"
+                     TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"
+                     ToolTip="Zoek op klant, omschrijving, bon- of ordernummer. Meerdere woorden mogen (bv. 'janssens trap')." />
+            <TextBlock Grid.Column="1" Text="Zoeken in" VerticalAlignment="Center" Margin="10,0,6,0" />
+            <ComboBox x:Name="FieldBox" Grid.Column="2" Width="140" SelectedIndex="0" SelectionChanged="OnFieldChanged">
+                <ComboBoxItem Content="Alles" />
+                <ComboBoxItem Content="Klantnaam" />
+                <ComboBoxItem Content="Omschrijving" />
+                <ComboBoxItem Content="Bon-/ordernummer" />
+            </ComboBox>
+        </Grid>
 
         <TextBlock x:Name="StatusText" DockPanel.Dock="Top" Margin="0,4,0,4" Foreground="{StaticResource Muted}"
                    TextWrapping="Wrap" Text="Bonnen laden…" />
 
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <Button Content="Annuleren" IsCancel="True" />
-            <Button x:Name="OkButton" Content="Kiezen" IsDefault="True" Style="{StaticResource PrimaryButton}" Click="OnOk" />
-        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <Button Content="↻ Vernieuwen" Click="OnRefresh" Margin="0" ToolTip="Bonnen opnieuw ophalen" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Annuleren" IsCancel="True" />
+                <Button x:Name="OkButton" Content="Kiezen" IsDefault="True" Style="{StaticResource PrimaryButton}" Click="OnOk" />
+            </StackPanel>
+        </DockPanel>
 
-        <ListBox x:Name="List" MouseDoubleClick="OnOk" PreviewKeyDown="OnListKeyDown"
-                 HorizontalContentAlignment="Stretch">
-            <ListBox.ItemTemplate>
-                <DataTemplate>
-                    <Grid Margin="2">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="110" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Prefix}" Width="18" Foreground="#C08000" />
-                        <TextBlock Grid.Column="1" Text="{Binding Number}" FontWeight="SemiBold" />
-                        <TextBlock Grid.Column="2" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
-                    </Grid>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
+        <ListView x:Name="List" MouseDoubleClick="OnOk" PreviewKeyDown="OnListKeyDown" SelectionMode="Single"
+                  GridViewColumnHeader.Click="OnHeaderClick">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="" Width="26" DisplayMemberBinding="{Binding Prefix}" />
+                    <GridViewColumn Header="Bon" Width="100">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Number}" FontWeight="SemiBold" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="Order" Width="90" DisplayMemberBinding="{Binding OrderNumber}" />
+                    <GridViewColumn Header="Klant" Width="180" DisplayMemberBinding="{Binding Customer}" />
+                    <GridViewColumn Header="Omschrijving" Width="320" DisplayMemberBinding="{Binding Description}" />
+                </GridView>
+            </ListView.View>
+        </ListView>
     </DockPanel>
 </Window>

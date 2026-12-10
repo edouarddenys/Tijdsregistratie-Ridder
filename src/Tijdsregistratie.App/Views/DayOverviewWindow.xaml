@@ -67,8 +67,9 @@
                                             Binding="{Binding EndText, ValidatesOnExceptions=True, UpdateSourceTrigger=LostFocus}" />
                         <DataGridTextColumn Header="Uren" Width="50" IsReadOnly="True" Binding="{Binding HoursText}" />
                         <DataGridTextColumn Header="Bon" Width="90" IsReadOnly="True" Binding="{Binding Bon}" />
+                        <DataGridTextColumn Header="Klant" Width="0.8*" IsReadOnly="True" Binding="{Binding Customer}" />
                         <DataGridTextColumn Header="Omschrijving" Width="*" IsReadOnly="True" Binding="{Binding Description}" />
-                        <DataGridTextColumn Header="Tekeningen" Width="1.3*" IsReadOnly="True" Binding="{Binding Drawings}" />
+                        <DataGridTextColumn Header="SolidWorks" Width="1.2*" IsReadOnly="True" Binding="{Binding Drawings}" />
                         <DataGridTextColumn Header="Opmerking" Width="*" Binding="{Binding Note, UpdateSourceTrigger=LostFocus}" />
                     </DataGrid.Columns>
                 </DataGrid>
@@ -76,10 +77,10 @@
 
             <!-- Markeringen -->
             <DockPanel Grid.Column="2" Grid.RowSpan="3">
-                <TextBlock DockPanel.Dock="Top" Text="Geopende tekeningen (SolidWorks)" FontWeight="SemiBold" Margin="0,0,0,4" />
+                <TextBlock DockPanel.Dock="Top" Text="Geopende SolidWorks-bestanden" FontWeight="SemiBold" Margin="0,0,0,4" />
                 <TextBlock DockPanel.Dock="Bottom" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12"
-                           Text="Hoort een tekening bij een ander project? Selecteer ze en wijs de tijd vanaf dat moment toe aan de juiste bon." />
-                <Button DockPanel.Dock="Bottom" Content="Vanaf deze tekening → andere bon…" Click="OnSplitFromMark" Margin="0,6,0,0" />
+                           Text="Hoort een tekening, onderdeel of samenstelling bij een ander project? Selecteer het en wijs de tijd vanaf dat moment toe aan de juiste bon." />
+                <Button DockPanel.Dock="Bottom" Content="Vanaf dit bestand → andere bon…" Click="OnSplitFromMark" Margin="0,6,0,0" />
                 <ListBox x:Name="MarksList" HorizontalContentAlignment="Stretch" MouseDoubleClick="OnSplitFromMark">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
@@ -88,6 +89,7 @@
                                     <Run Text="{Binding TimeText, Mode=OneWay}" FontWeight="SemiBold" />
                                     <Run Text="  " />
                                     <Run Text="{Binding Number, Mode=OneWay}" />
+                                    <Run Text="{Binding KindText, Mode=OneWay}" Foreground="{StaticResource Muted}" FontSize="11" />
                                 </TextBlock>
                                 <TextBlock Text="{Binding Description}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{Binding BonText}" Foreground="{StaticResource Accent}" FontSize="11" />
@@ -109,6 +111,7 @@
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Uren" Width="50" Binding="{Binding HoursText}" />
                         <DataGridTextColumn Header="Bon" Width="90" Binding="{Binding Entry.BonNumber}" />
+                        <DataGridTextColumn Header="Klant" Width="0.8*" Binding="{Binding Entry.BonCustomer}" />
                         <DataGridTextColumn Header="Omschrijving" Width="*" Binding="{Binding Entry.BonDescription}" />
                         <DataGridTextColumn Header="Opmerking" Width="*" Binding="{Binding Entry.Note}" />
                     </DataGrid.Columns>

@@ -5,7 +5,7 @@ using Tijdsregistratie.Core;
 namespace Tijdsregistratie.App.Services;
 
 /// <summary>
-/// Kijkt om de paar seconden welk document actief is in een draaiende SolidWorks
+/// Kijkt om de paar seconden welk document (tekening, onderdeel, samenstelling) actief is in een draaiende SolidWorks
 /// en meldt een <see cref="Mark"/> als dat een nieuw document is.
 /// Gebruikt late binding (COM via dynamic), dus er zijn geen SolidWorks-DLL's nodig
 /// en het werkt met elke SolidWorks-versie.
@@ -95,8 +95,9 @@ public sealed class SolidWorksWatcher : IDisposable
     }
 
     /// <summary>
-    /// Leest een eigenschap van het document. Bij een tekening staat de omschrijving vaak
-    /// in het onderliggende onderdeel/samenstelling: dan wordt het model van de eerste aanzicht gebruikt.
+    /// Leest een eigenschap van het document: eerst de algemene eigenschappen, dan die van de actieve
+    /// configuratie. Bij een tekening staat de omschrijving vaak in het onderliggende onderdeel/samenstelling:
+    /// dan wordt het model van het eerste aanzicht gebruikt.
     /// </summary>
     private static string ReadProperty(object document, string name)
     {
@@ -104,6 +105,14 @@ public sealed class SolidWorksWatcher : IDisposable
         if (string.IsNullOrWhiteSpace(name)) return "";
         var value = Clean(TryGet(() => (string)doc.GetCustomInfoValue("", name)));
         if (value.Length > 0) return value;
+
+        // Onderdeel/samenstelling: eigenschap kan configuratiespecifiek zijn.
+        string activeConfig = TryGet(() => (string)doc.ConfigurationManager.ActiveConfiguration.Name) ?? "";
+        if (activeConfig.Length > 0)
+        {
+            value = Clean(TryGet(() => (string)doc.GetCustomInfoValue(activeConfig, name)));
+            if (value.Length > 0) return value;
+        }
 
         object? sheetView = null, view = null, model = null;
         try

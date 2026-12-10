@@ -12,8 +12,21 @@ public sealed class AppSettings
     /// <summary>Naam van de medewerker in de export. Leeg = Windows-gebruikersnaam.</summary>
     public string EmployeeName { get; set; } = "";
 
-    /// <summary>Excel- of CSV-bestand met productiebonnen (kolom A = nummer, kolom B = omschrijving).</summary>
+    /// <summary>
+    /// Extra instellingenbestand op een netwerkmap (bv. \\server\Tijdsregistratie\instellingen.json).
+    /// Handig voor bedrijfsgegevens (databaseserver, paden) die niet in de publieke GitHub-repository horen,
+    /// en wijzigingen gelden meteen voor iedereen zonder nieuwe versie.
+    /// </summary>
+    public string SharedConfigPath { get; set; } = "";
+
+    /// <summary>Waar de productiebonnen vandaan komen.</summary>
+    public BonSourceType BonSource { get; set; } = BonSourceType.Bestand;
+
+    /// <summary>Excel- of CSV-bestand met productiebonnen (kolommen: Bonnummer, Omschrijving, Klant, Ordernummer).</summary>
     public string BonListPath { get; set; } = "";
+
+    /// <summary>Rechtstreeks (alleen-lezen) uit de Ridder iQ-database.</summary>
+    public RidderDatabaseSettings RidderDatabase { get; set; } = new();
 
     /// <summary>Map waarin de Excel-timesheets komen. Leeg = Documenten\Tijdsregistratie.</summary>
     public string ExportFolder { get; set; } = "";
@@ -63,6 +76,28 @@ public sealed class AppSettings
     };
 
     /// <summary>Laadt instellingen uit één of meer json-bestanden; latere bestanden overschrijven eerdere.</summary>
+    /// <summary>
+    /// Laadt appsettings.json → (optioneel) gedeeld bestand uit <see cref="SharedConfigPath"/> → persoonlijke instellingen.
+    /// </summary>
+    public static AppSettings LoadLayered(string sharedPath, string userPath)
+    {
+        var first = Load(sharedPath, userPath);
+        var extra = Environment.ExpandEnvironmentVariables(first.SharedConfigPath ?? "");
+        if (string.IsNullOrWhiteSpace(extra)) return first;
+        try
+        {
+            return File.Exists(extra) ? Load(sharedPath, extra, userPath) : first;
+        }
+        catch (IOException)
+        {
+            return first; // netwerkmap niet bereikbaar (bv. thuis): verder met lokale instellingen
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return first;
+        }
+    }
+
     public static AppSettings Load(params string[] paths)
     {
         var merged = new System.Text.Json.Nodes.JsonObject();
@@ -97,12 +132,37 @@ public sealed class AppSettings
     }
 }
 
+public enum BonSourceType
+{
+    /// <summary>Excel/CSV-bestand (bv. een export uit Ridder).</summary>
+    Bestand,
+    /// <summary>Rechtstreeks uit de SQL Server-database van Ridder iQ.</summary>
+    RidderDatabase,
+}
+
+public sealed class RidderDatabaseSettings
+{
+    /// <summary>
+    /// SQL Server-verbinding, bij voorkeur met Windows-aanmelding (geen wachtwoord), bv.
+    /// "Server=SQLSERVER\RIDDER;Database=MijnBedrijf;Integrated Security=true;TrustServerCertificate=true;Application Intent=ReadOnly"
+    /// </summary>
+    public string ConnectionString { get; set; } = "";
+
+    /// <summary>
+    /// SELECT-query die de kolommen Bonnummer, Omschrijving, Klant en Ordernummer teruggeeft
+    /// (alleen Bonnummer is verplicht).
+    /// </summary>
+    public string Query { get; set; } = "";
+
+    public int TimeoutSeconds { get; set; } = 20;
+}
+
 public sealed class SolidWorksSettings
 {
     public bool Enabled { get; set; } = true;
     public int PollSeconds { get; set; } = 3;
     /// <summary>Welke bestandstypes een markering geven.</summary>
-    public List<string> FileExtensions { get; set; } = new() { ".slddrw" };
+    public List<string> FileExtensions { get; set; } = new() { ".slddrw", ".sldprt", ".sldasm" };
     /// <summary>Eigenschap voor het tekeningnummer. Leeg = bestandsnaam zonder extensie.</summary>
     public string DrawingNumberProperty { get; set; } = "";
     public string DescriptionProperty { get; set; } = "Description";

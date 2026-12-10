@@ -40,8 +40,7 @@ public static class SplitService
         {
             var inside = s.Start >= from && (to is null ? true : s.End is not null && s.End <= to);
             if (!inside) continue;
-            s.BonNumber = bon.Number;
-            s.BonDescription = bon.Description;
+            s.Bon = bon;
             count++;
         }
         MergeAdjacent(day);

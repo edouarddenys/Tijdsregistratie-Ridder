@@ -1,4 +1,4 @@
-Bonnummer;Omschrijving
-PB24001;Frame transportband
-PB24002;Bordes hal 3
-PB24003;Trap + leuning klant X
+Bonnummer;Ordernummer;Klant;Omschrijving
+PB24001;VO24-118;Janssens Staalbouw;Frame transportband
+PB24002;VO24-120;Bouwbedrijf Peeters;Bordes hal 3
+PB24003;VO24-121;Janssens Staalbouw;Trap + leuning

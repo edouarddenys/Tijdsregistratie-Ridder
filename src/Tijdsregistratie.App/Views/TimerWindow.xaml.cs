@@ -56,10 +56,10 @@ public partial class TimerWindow : Window
         menu.Items.Add(new Separator());
         Add(menu, "Map met timesheets openen", App.OpenExportFolder);
         Add(menu, "Persoonlijke instellingen…", App.OpenUserSettings);
-        Add(menu, "Bonnenlijst vernieuwen", async () =>
+        Add(menu, "Bonnen vernieuwen", async () =>
         {
             var (bons, error) = await App.GetBonsAsync(forceRefresh: true);
-            MessageBox.Show(error.Length > 0 ? error : $"{bons.Count} bonnen ingelezen.", "Bonnenlijst");
+            MessageBox.Show($"{bons.Count} bonnen beschikbaar." + (error.Length > 0 ? "\n\n" + error : ""), "Bonnen");
         });
         menu.Items.Add(new Separator());
         if (App.Updates.ReadyVersion is { } v)

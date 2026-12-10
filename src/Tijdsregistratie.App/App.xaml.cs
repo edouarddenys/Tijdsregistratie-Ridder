@@ -17,7 +17,7 @@ public partial class App : Application
     public UpdateService Updates { get; private set; } = null!;
 
     private ScheduleService _schedule = null!;
-    private IBonSource _bonSource = null!;
+    private CachingBonSource _bonSource = null!;
     private IReadOnlyList<BonInfo> _bonCache = Array.Empty<BonInfo>();
     private DateTime _bonCacheTime = DateTime.MinValue;
     private string _bonError = "";
@@ -50,7 +50,7 @@ public partial class App : Application
 
         try
         {
-            Settings = AppSettings.Load(Paths.SharedSettings, Paths.UserSettings);
+            Settings = AppSettings.LoadLayered(Paths.SharedSettings, Paths.UserSettings);
         }
         catch (Exception ex)
         {
@@ -63,7 +63,12 @@ public partial class App : Application
         Timer = new TimerService(Store, new SystemClock());
         Timer.RecoverOpenSegments();
         _schedule = new ScheduleService(Settings, Timer.State.FiredScheduleKeys);
-        _bonSource = new FileBonSource(Settings.BonListPath);
+        _bonSource = new CachingBonSource(
+            Settings.BonSource == BonSourceType.RidderDatabase
+                ? new RidderDatabaseBonSource(Settings.RidderDatabase)
+                : new FileBonSource(Settings.BonListPath),
+            Path.Combine(Paths.DataFolder, "bonnen-cache.json"));
+        Log.Info($"Bonnen uit: {Settings.BonSource}");
         Exporter = new ExcelExporter(Settings.ResolvedExportFolder);
         Updates = new UpdateService(Settings);
 
@@ -107,6 +112,7 @@ public partial class App : Application
         OnTimerChanged();
         _nextUpdateCheck = DateTime.Now.AddSeconds(5);
 
+        PreloadBons();
         Dispatcher.BeginInvoke(StartupChecks, DispatcherPriority.ApplicationIdle);
     }
 
@@ -252,31 +258,46 @@ public partial class App : Application
 
     // ---------- Bonnen ----------
 
+    private Task? _bonLoading;
+
+    /// <summary>
+    /// Bonnen ophalen (uit Ridder of het bestand), hooguit om de 5 minuten opnieuw.
+    /// Error = melding voor de gebruiker (leeg als alles goed ging).
+    /// </summary>
     public async Task<(IReadOnlyList<BonInfo> Bons, string Error)> GetBonsAsync(bool forceRefresh = false)
     {
         if (forceRefresh || DateTime.Now - _bonCacheTime > TimeSpan.FromMinutes(5))
         {
-            try
-            {
-                if (string.IsNullOrWhiteSpace(Settings.BonListPath))
-                    _bonError = "Geen bonnenlijst ingesteld – tik het bonnummer in.";
-                else if (!File.Exists(Environment.ExpandEnvironmentVariables(Settings.BonListPath)))
-                    _bonError = $"Bonnenlijst niet gevonden ({Settings.BonListPath}) – tik het bonnummer in.";
-                else
-                {
-                    _bonCache = await _bonSource.GetBonsAsync();
-                    _bonError = "";
-                }
-                _bonCacheTime = DateTime.Now;
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Bonnenlijst lezen", ex);
-                _bonError = "Bonnenlijst kon niet gelezen worden – tik het bonnummer in.";
-            }
+            _bonLoading ??= LoadBonsAsync();
+            try { await _bonLoading; }
+            finally { _bonLoading = null; }
         }
         return (_bonCache, _bonError);
     }
+
+    private async Task LoadBonsAsync()
+    {
+        try
+        {
+            _bonCache = await _bonSource.GetBonsAsync();
+            _bonError = _bonSource.LastWarning;
+            if (_bonError.Length > 0) Log.Info(_bonError);
+        }
+        catch (BonSourceException ex)
+        {
+            _bonError = ex.Message;
+            if (ex.InnerException != null) Log.Error("Bonnen ophalen", ex);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Bonnen ophalen", ex);
+            _bonError = "Bonnen konden niet opgehaald worden – tik het bonnummer in.";
+        }
+        _bonCacheTime = DateTime.Now;
+    }
+
+    /// <summary>Lijst alvast op de achtergrond ophalen zodat de bonkiezer meteen gevuld is.</summary>
+    public void PreloadBons() => _ = GetBonsAsync();
 
     // ---------- Dagoverzicht ----------
 

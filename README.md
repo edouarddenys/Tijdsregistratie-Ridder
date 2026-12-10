@@ -3,8 +3,8 @@
 Klein Windows-programma om de tijd per productiebon bij te houden.
 
 - Een klein venster staat altijd op de voorgrond, met een teller, start/pauze (▶/⏸), "andere bon" (⇄) en een menu (☰).
-- Bij het starten kies je de **productiebon**. Je kan zoeken in de bonnenlijst, recent gebruikte bonnen staan bovenaan, en een nieuw nummer intikken mag ook.
-- Wordt er in **SolidWorks** een tekening geopend, dan komt er een **markering** met het tekeningnummer en de omschrijving. Zo kan je in het dagoverzicht tijd die bij een ander project hoort aan de juiste bon toewijzen.
+- Bij het starten kies je de **productiebon**, rechtstreeks **uit Ridder iQ** (alleen-lezen uit de SQL-database) of uit een Excel-export. Je zoekt op **klantnaam, omschrijving, bon- of ordernummer**. Recent gebruikte bonnen staan bovenaan, en een nieuw nummer intikken mag ook.
+- Wordt er in **SolidWorks** een tekening, onderdeel of samenstelling geopend, dan komt er een **markering** met het nummer en de omschrijving. Zo kan je in het dagoverzicht tijd die bij een ander project hoort aan de juiste bon toewijzen.
 - **Automatisch pauzeren** gebeurt bij laptop dichtklappen, slaapstand, vergrendelen (Win+L, instelbaar), afmelden/afsluiten en om **12:00**.
 - **Meldingen "Teller starten?"** komen 's morgens bij het opstarten of om 7:00, na het openklappen of ontgrendelen, en om **12:30**. "Later" herinnert opnieuw na 15 minuten.
 - Om **16:30** volgt het **dagoverzicht**: tijden nakijken en aanpassen, splitsen op een tekening, en uren aanvullen (bij minder dan 8 u krijg je die vraag zelf). Daarna wordt alles **opgeslagen in Excel**.
@@ -14,7 +14,7 @@ Klein Windows-programma om de tijd per productiebon bij te houden.
 >
 > Installer downloaden: **https://github.com/edouarddenys/Tijdsregistratie-Ridder/releases/latest** → `Tijdsregistratie-win-Setup.exe`
 
-> De koppeling met **Ridder iQ** volgt in een tweede fase. De code is daarop voorzien: zie [Ridder-koppeling later](#ridder-koppeling-later).
+> Het **wegschrijven** van de uren naar Ridder iQ volgt in een tweede fase. Nu gaan de uren naar Excel. Zie [Ridder-koppeling](#ridder-koppeling).
 
 ---
 
@@ -74,26 +74,31 @@ Draaiende programma's controleren elke 3 uur op updates, en ook bij het opstarte
 
 Gebruik telkens een hoger versienummer (`1.0.1`, `1.1.0`, …). Een gewone push naar `main` bouwt en test alleen.
 
-### Gedeelde instellingen (`src/Tijdsregistratie.App/appsettings.json`)
+### Instellingen
+
+Er zijn drie lagen. Een latere laag overschrijft een eerdere:
+1. `src/Tijdsregistratie.App/appsettings.json`: in de repository (**publiek**: geen servernamen of wachtwoorden). Alle instellingen staan hier, met uitleg.
+2. Het gedeelde bestand uit `SharedConfigPath` op het bedrijfsnetwerk: Ridder-database, paden. Zie [`voorbeeld/instellingen.json`](voorbeeld/instellingen.json). Wijzigingen gelden na een herstart van het programma, zonder nieuwe versie.
+3. Persoonlijk: ☰ → *Persoonlijke instellingen* (`%APPDATA%\Tijdsregistratie\settings.json`).
+
+De belangrijkste:
 
 | Instelling | Uitleg |
 |---|---|
-| `BonListPath` | Excel/CSV met productiebonnen (kolom A = nummer, B = omschrijving), bv. `\\\\server\\Productie\\bonnen.xlsx`. Een voorbeeld staat in [`voorbeeld/bonnen.csv`](voorbeeld/bonnen.csv). |
-| `ExportFolder` | Map voor de timesheets, bv. `\\\\server\\Uren\\%USERNAME%`. Leeg = *Documenten\Tijdsregistratie*. |
+| `BonSource` | `"RidderDatabase"` (rechtstreeks uit Ridder) of `"Bestand"` (Excel/CSV) |
+| `RidderDatabase.ConnectionString` / `.Query` | SQL Server-verbinding (Windows-aanmelding) en een SELECT met `AS Bonnummer`, `AS Omschrijving`, `AS Klant`, `AS Ordernummer` |
+| `BonListPath` | Excel/CSV met kopregel Bonnummer, Ordernummer, Klant, Omschrijving |
+| `ExportFolder` | Map voor de timesheets. Leeg = *Documenten\Tijdsregistratie*. |
 | `LunchStart` / `LunchEnd` / `EndOfDay` / `MorningPromptTime` | Vaste momenten (`"12:00"`, …) |
 | `MinimumHoursPerDay` | Onder dit aantal uren vraagt het programma om aan te vullen (8) |
-| `WorkDays` | Dagen met meldingen (ma–vr) |
 | `PauseOnLock` | Pauzeren bij vergrendelen (Win+L) |
-| `SolidWorks.FileExtensions` | Standaard alleen tekeningen (`.slddrw`). Voeg `.sldprt` en `.sldasm` toe om ook onderdelen en samenstellingen te markeren. |
-| `SolidWorks.DrawingNumberProperty` | Eigenschap met het tekeningnummer. Leeg = bestandsnaam. |
-| `SolidWorks.DescriptionProperty` | Eigenschap met de omschrijving (`Description`). Is die leeg in de tekening, dan wordt ze uit het onderliggende onderdeel of de samenstelling gelezen. |
-
-Dit bestand wordt bij elke update vervangen. Een collega kan persoonlijke afwijkingen (eigen naam, ander einduur, …) instellen via ☰ → *Persoonlijke instellingen* (`%APPDATA%\Tijdsregistratie\settings.json`) en daarna ☰ → *Herstarten*.
+| `SolidWorks.FileExtensions` | Standaard `.slddrw`, `.sldprt` en `.sldasm` |
+| `SolidWorks.DrawingNumberProperty` / `DescriptionProperty` | Eigenschappen voor het nummer (leeg = bestandsnaam) en de omschrijving. Is de omschrijving leeg, dan wordt die van de actieve configuratie gebruikt, of bij een tekening die van het onderliggende model. |
 
 ### Ontwikkelen
 
 - Visual Studio 2022 of `dotnet` SDK 8 op Windows. Open `Tijdsregistratie.sln`.
-- `src/Tijdsregistratie.Core`: logica zonder Windows (teller, planning, splitsen, Excel, bonnenlijst), met unit tests in `tests/`:
+- `src/Tijdsregistratie.Core`: logica zonder Windows (teller, planning, splitsen, Excel, bonnen uit Ridder/bestand, zoeken), met unit tests in `tests/`:
   ```bash
   dotnet test
   ```
@@ -103,10 +108,9 @@ Dit bestand wordt bij elke update vervangen. Een collega kan persoonlijke afwijk
 #### SolidWorks
 Het programma leest elke 3 s het actieve document in een draaiende SolidWorks via COM, zonder add-in of SolidWorks-DLL's. Draait SolidWorks *als administrator*, dan kan het programma het niet uitlezen. Start SolidWorks dan normaal.
 
-### Ridder-koppeling later
+### Ridder-koppeling
 
-De onderdelen zijn al gescheiden via interfaces in `Tijdsregistratie.Core`:
-- `IBonSource`: vandaag `FileBonSource` (Excel/CSV), later bv. `RidderBonSource` (open productiebonnen via de Ridder iQ REST-API).
-- `ITimesheetExporter`: vandaag `ExcelExporter`, later bv. `RidderExporter` (uren per bon wegschrijven).
+Ridder iQ heeft geen openbare REST-API. De officiële weg naar Ridder is de (apart gelicentieerde) Ridder iQ SDK.
 
-Nodig van Ridder of de Ridder-partner: de basis-URL en authenticatie van de REST-API, de tabellen en velden voor productiebonnen en urenregistratie, de koppeling Windows-gebruiker ↔ Ridder-medewerker, en een testadministratie.
+- **Bonnen ophalen (klaar):** `RidderDatabaseBonSource` leest met een instelbare SELECT-query rechtstreeks uit de SQL Server-database van Ridder iQ. Het is alleen-lezen, en de query wordt gecontroleerd op SELECT. `CachingBonSource` bewaart de laatste lijst voor gebruik zonder netwerk.
+- **Uren wegschrijven (fase 2):** via `ITimesheetExporter` (vandaag `ExcelExporter`). Schrijven gebeurt beter **niet** rechtstreeks in de database, maar via de Ridder iQ SDK of een import die Ridder zelf verwerkt. Bespreek met de Ridder-partner: SDK-licentie, tabellen en velden voor urenregistratie, de koppeling Windows-gebruiker ↔ Ridder-medewerker, en een testadministratie.

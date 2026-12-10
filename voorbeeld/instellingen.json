@@ -1,0 +1,27 @@
+{
+  // VOORBEELD van het gedeelde instellingenbestand op het bedrijfsnetwerk.
+  // Kopieer naar bv. \\SERVER\Tijdsregistratie\instellingen.json (iedereen leesrechten, enkel beheerder schrijfrechten)
+  // en zet dat pad in "SharedConfigPath" (appsettings.json of persoonlijke instellingen).
+  // Backslashes in json altijd dubbel schrijven: \\SERVER\Map  ->  "\\\\SERVER\\Map"
+
+  "ExportFolder": "\\\\SERVER\\Uren\\%USERNAME%",
+
+  // ---- Bonnen rechtstreeks uit Ridder iQ ----
+  "BonSource": "RidderDatabase",
+  "RidderDatabase": {
+    // Windows-aanmelding: geen wachtwoord nodig. IT moet de gebruikers (of een AD-groep)
+    // LEESRECHTEN geven op de Ridder-database (bv. db_datareader, of enkel op de nodige tabellen/een view).
+    "ConnectionString": "Server=SQLSERVER\\RIDDER;Database=BEDRIJFSNAAM;Integrated Security=true;TrustServerCertificate=true;ApplicationIntent=ReadOnly",
+
+    // TE CONTROLEREN met jullie Ridder-partner of IT: tabel- en veldnamen verschillen per versie/inrichting.
+    // Ridder iQ gebruikt meestal R_<TABEL> met sleutels PK_R_<TABEL> en verwijzingen FK_<...>.
+    // Vereist: kolomnamen (aliassen) Bonnummer, Omschrijving, Klant, Ordernummer.
+    // Filter op openstaande bonnen toevoegen in de WHERE (veld voor status/afgemeld nakijken).
+    "Query": "SELECT jo.JOBORDERNUMBER AS Bonnummer, jo.DESCRIPTION AS Omschrijving, rel.NAME AS Klant, o.ORDERNUMBER AS Ordernummer FROM R_JOBORDER jo LEFT JOIN R_ORDER o ON o.PK_R_ORDER = jo.FK_ORDER LEFT JOIN R_RELATION rel ON rel.PK_R_RELATION = o.FK_RELATION ORDER BY jo.JOBORDERNUMBER DESC",
+    "TimeoutSeconds": 20
+  }
+
+  // ---- Of: bonnen uit een Excel-export van Ridder ----
+  // "BonSource": "Bestand",
+  // "BonListPath": "\\\\SERVER\\Productie\\bonnen.xlsx"
+}
